@@ -33,9 +33,10 @@ export const BUILTIN_AGENT_CARDS: AgentCard[] = [
       "workspace_write",
       "workspace_path",
       "workspace_relation",
+      "workspace_chapter_pipeline",
       "text_stats",
     ],
-    writeScopes: ["正文/", "大纲/", "设定/", ".project/README.md", ".project/memory/"],
+    writeScopes: ["正文/", "大纲/", "设定/", "项目文件/", ".project/README.md", ".project/memory/"],
   },
 ];
 

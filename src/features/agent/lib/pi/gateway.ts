@@ -1,7 +1,7 @@
-import { complete, validateToolCall, type AssistantMessage, type Static, type Tool, type TSchema } from "@earendil-works/pi-ai";
+import { validateToolCall, type AssistantMessage, type Static, type Tool, type TSchema } from "@earendil-works/pi-ai";
 import type { AgentProviderConfig } from "@features/settings/stores/useAgentSettingsStore";
 import { assertProviderConfigReady, normalizeProviderConfig } from "../model-gateway/providerConfig";
-import { toPiModel, toPiReasoningEffort } from "./models";
+import { createPiModelRuntime, toPiReasoningEffort } from "./models";
 
 // 统一的请求前置：规范化 + 校验配置，返回 pi Model 与 reasoning_effort 档位。
 // 所有 pi-ai 调用都先经此，确保配置校验与 modelGateway 旧实现保持一致的报错行为。
@@ -9,8 +9,7 @@ function prepareModelRequest(providerConfig: AgentProviderConfig) {
   const normalizedConfig = normalizeProviderConfig(providerConfig);
   assertProviderConfigReady(normalizedConfig);
   return {
-    model: toPiModel(normalizedConfig),
-    apiKey: normalizedConfig.apiKey,
+    ...createPiModelRuntime(normalizedConfig),
     reasoningEffort: toPiReasoningEffort(normalizedConfig),
   };
 }
@@ -37,7 +36,7 @@ export type AgentTextGenerationInput = {
   system: string;
 };
 
-/** 非流式文本生成（摘要、轻量判断等场景），基于 pi-ai complete()。 */
+/** 非流式文本生成（摘要、轻量判断等场景），基于 pi-ai Models.complete()。 */
 export async function generateAgentText({
   abortSignal,
   prompt,
@@ -45,14 +44,13 @@ export async function generateAgentText({
   system,
 }: AgentTextGenerationInput): Promise<string> {
   const request = prepareModelRequest(providerConfig);
-  const message = await complete(
+  const message = await request.models.complete(
     request.model,
     {
       systemPrompt: system,
       messages: [{ role: "user", content: prompt, timestamp: Date.now() }],
     },
     {
-      apiKey: request.apiKey,
       reasoningEffort: request.reasoningEffort,
       signal: abortSignal,
     },
@@ -94,7 +92,7 @@ export async function generateAgentObject<TParameters extends TSchema>({
     parameters: schema,
   };
 
-  const message = await complete(
+  const message = await request.models.complete(
     request.model,
     {
       systemPrompt: system,
@@ -102,7 +100,6 @@ export async function generateAgentObject<TParameters extends TSchema>({
       tools: [tool],
     },
     {
-      apiKey: request.apiKey,
       reasoningEffort: request.reasoningEffort,
       signal: abortSignal,
       // 强制模型调用这个唯一的结构化工具，确保拿到结构化参数而非自由文本。

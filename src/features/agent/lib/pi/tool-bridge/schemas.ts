@@ -471,6 +471,71 @@ const relationInputSchema: TSchema = Type.Object({
   ),
 });
 
+const chapterPipelineInputSchema: TSchema = Type.Object({
+  action: Type.Optional(
+    Type.Union(
+      [
+        Type.Literal("build_archive_manifest"),
+        Type.Literal("init"),
+        Type.Literal("save_draft"),
+        Type.Literal("save_final"),
+        Type.Literal("save_outline"),
+        Type.Literal("save_report"),
+        Type.Literal("save_revision"),
+      ],
+      {
+        default: "init",
+        description:
+          "章节流水线动作。init=创建章节目录与 00_manifest/00_final_outline；save_outline=写唯一最终大纲；save_draft=写 02_draft 正文初稿；save_report=写大纲审查/自检/硬伤/文风/定稿检查报告；save_revision=写 06_revision 修正版；save_final=写 08_final 最终候选；build_archive_manifest=写归档清单。",
+      },
+    ),
+  ),
+  baseDir: Type.Optional(
+    Type.String({
+      description:
+        "章节流水线根路径，默认 项目文件/章节流水线。一般不要修改；完章后归档到其 _archive 子目录。",
+    }),
+  ),
+  chapter: Type.String({
+    description:
+      "章节标识，如 603、第603章、602-603合章。纯数字会标准化为 第603章。",
+  }),
+  content: Type.Optional(
+    Type.String({
+      description:
+        "要写入的正文/大纲/报告完整内容。init/save_report 可不填生成模板；save_draft/save_revision/save_final/save_outline 通常必填。",
+    }),
+  ),
+  finalChapterPath: Type.Optional(
+    Type.String({
+      description:
+        "build_archive_manifest 可选：最终正文正式写入路径，如 正文/第603章.md。未写入正式正文卷时不填。",
+    }),
+  ),
+  residualRisks: Type.Optional(
+    Type.Array(Type.String(), {
+      description:
+        "build_archive_manifest 可选：残余风险列表。最终结论应写“未发现明显硬伤”，同时列残余风险。",
+    }),
+  ),
+  stage: Type.Optional(
+    Type.Union(
+      [
+        Type.Literal("final_editor_check"),
+        Type.Literal("hard_check"),
+        Type.Literal("outline_audit"),
+        Type.Literal("selfcheck"),
+        Type.Literal("style_check"),
+      ],
+      {
+        default: "selfcheck",
+        description:
+          "save_report 使用。outline_audit=大纲审稿；selfcheck=正文自检；hard_check=硬伤审稿；style_check=文风与人味检查；final_editor_check=定稿编辑复核。报告格式固定为：问题 / 证据 / 影响 / 最小修法。",
+      },
+    ),
+  ),
+});
+
 export const DATA_TOOL_SPECS: Record<string, PiToolSpec> = {
   workspace_path: {
     description:
@@ -491,6 +556,11 @@ export const DATA_TOOL_SPECS: Record<string, PiToolSpec> = {
     description:
       "管理工作区文件之间的无向多对多关联边。list 列出某文件全部关联（返回 id/对端路径/关系标签/备注）；create 在两文件间建关联（同一对文件可有多条不同 relationship）；update 改标签或备注；delete 删一条边（不影响文件）。改 relationId 前先 list 取 id。",
     parameters: relationInputSchema,
+  },
+  workspace_chapter_pipeline: {
+    description:
+      "维护单 AI 多角色/多人设章节生产流水线的标准文件夹。用于唯一最终大纲、正文初稿、自检、硬伤审稿、文风审稿、修正版、定稿检查、最终候选和归档清单落盘；让同一个 AI 依次扮演不同编辑角色。",
+    parameters: chapterPipelineInputSchema,
   },
 };
 

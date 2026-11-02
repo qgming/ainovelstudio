@@ -9,11 +9,9 @@
 // 每轮重新注入；app chat store 仅用于 UI 渲染（CP-G 才统一收口）。
 
 import { AgentHarness, JsonlSessionRepo, formatSkillsForSystemPrompt } from "@earendil-works/pi-agent-core";
-import type { Model } from "@earendil-works/pi-ai";
 import { buildSystemPrompt } from "../prompt-context";
 import { buildPiTools } from "../pi/buildPiTools";
-import { toPiModel, toPiThinkingLevel } from "../pi/models";
-import { buildProviderRequestHeaders } from "../model-gateway/providerRequest";
+import { createPiModelRuntime, toPiThinkingLevel } from "../pi/models";
 import type { WritingRuntimeContext } from "./writingRuntimeContext";
 import { createTauriExecutionEnv } from "./env/tauriExecutionEnv";
 import { createSessionFileSystem } from "./env/sessionExecutionEnv";
@@ -73,7 +71,7 @@ export async function createNovelHarness(options: CreateNovelHarnessOptions): Pr
   const repo = new JsonlSessionRepo({ fs: sessionFs, sessionsRoot: "" });
   const session = await createOrOpenBookSession(repo, bookId, sessionId);
 
-  const model: Model<"openai-completions"> = toPiModel(toolContext.providerConfig);
+  const { model, models } = createPiModelRuntime(toolContext.providerConfig);
   const thinkingLevel = toPiThinkingLevel(toolContext.providerConfig);
 
   const tools = buildPiTools({
@@ -115,21 +113,15 @@ export async function createNovelHarness(options: CreateNovelHarnessOptions): Pr
     .filter((section) => section.trim())
     .join("\n\n");
 
-  const apiKey = toolContext.providerConfig.apiKey.trim();
-
   const harness = new AgentHarness({
     env,
     session,
+    models,
     model,
     thinkingLevel,
     tools,
     systemPrompt,
     resources: { skills: piSkills },
-    // 认证：pi createStreamFn 每次请求调用，注入 apiKey + provider 头。
-    getApiKeyAndHeaders: async () => ({
-      apiKey,
-      headers: buildProviderRequestHeaders(toolContext.providerConfig),
-    }),
   });
 
   return harness;

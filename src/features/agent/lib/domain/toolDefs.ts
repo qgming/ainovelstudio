@@ -100,6 +100,12 @@ export const BUILTIN_TOOLS: ToolDef[] = [
       "管理工作区文件之间的无向多对多关联；list 列出某文件全部关联，create 建关联（带关系标签如“出场人物”和可选备注），update 改标签/备注，delete 删关联边。改 relationId 前先 list 取 id。",
   },
   {
+    id: "workspace_chapter_pipeline",
+    name: "章节流水线",
+    description:
+      "创建和维护单 AI 多角色/多人设章节流水线：唯一最终大纲、正文初稿、自检、硬伤审稿、文风审稿、修正版、定稿检查、最终候选和归档清单。适合一个 AI 按不同编辑角色连续写章和定稿。",
+  },
+  {
     id: "skill_read",
     name: "读取技能",
     description:
