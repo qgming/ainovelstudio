@@ -1,203 +1,232 @@
-<p align="center">
-  <img src="src-tauri/icons/icon.png" alt="神笔写作 Logo" width="116" height="116" />
+<div align="center">
+
+<img src="src-tauri/icons/icon.png" alt="神笔写作 Logo" width="120" height="120" />
+
+# 神笔写作
+
+**本地优先的中文小说 AI 创作工作台**
+
+写书、拆文、扫榜、管理设定 —— 让 Agent 在真实书籍工作区里协同执行。
+
+<p>
+  <img alt="Version" src="https://img.shields.io/badge/version-0.5.1-b99af1?style=flat-square" />
+  <img alt="Tauri" src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" />
+  <img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white" />
+  <img alt="Vite" src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white" />
+  <img alt="Tailwind" src="https://img.shields.io/badge/Tailwind-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" />
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-stable-000000?style=flat-square&logo=rust&logoColor=white" />
+  <img alt="SQLite" src="https://img.shields.io/badge/SQLite-Local%20First-0F80CC?style=flat-square&logo=sqlite&logoColor=white" />
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20Android-16A34A?style=flat-square" />
 </p>
 
-<h1 align="center">神笔写作</h1>
-
-<p align="center">
-  为中文小说作者设计的本地优先 AI 创作工作台：写书、拆文、扫榜、管理设定，让 Agent 在真实书籍工作区里协同执行。
+<p>
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#核心能力">核心能力</a> ·
+  <a href="#章节流水线">章节流水线</a> ·
+  <a href="#架构">架构</a> ·
+  <a href="#开发">开发</a> ·
+  <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2" />
-  <img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react&logoColor=white" alt="React 19" />
-  <img src="https://img.shields.io/badge/SQLite-Local%20First-0F80CC?style=flat-square&logo=sqlite&logoColor=white" alt="SQLite Local First" />
-  <img src="https://img.shields.io/badge/pi-AgentHarness-111827?style=flat-square" alt="pi AgentHarness" />
-</p>
-
-<p align="center">
-  <a href="#设计理念"><strong>设计理念</strong></a> ·
-  <a href="#快速上手"><strong>快速上手</strong></a> ·
-  <a href="#核心功能"><strong>功能</strong></a> ·
-  <a href="#开发者"><strong>开发者</strong></a>
-</p>
+</div>
 
 ---
 
-## 这是什么
+神笔写作是一个基于 **Tauri 2 + pi AgentHarness** 的桌面写作应用。它不把一本小说当成一次聊天，而是把章节、设定、人物、世界观、伏笔、市场资料、风格规则、AI 会话和写作技能，围绕同一个本地书籍工作区组织起来。
 
-神笔写作不是一个单纯的聊天框，也不是把正文粘进去再让 AI 回答的网页工具。它把一本小说当成一个长期项目：章节、设定、人物、世界观、伏笔、市场资料、风格规则、AI 会话和写作技能，都围绕同一个本地书籍工作区组织。
+**书籍、技能、设置与会话留在本机；模型请求只发往你配置的 OpenAI 兼容服务。**
 
-你可以把它理解为：
+## 为什么是神笔写作
 
-- 一个本地小说项目管理器，用文件树管理整本书。
-- 一个写作编辑器，用 Markdown / 文本文档承载章节与设定。
-- 一个可调用工具的 AI Agent，在当前书籍里读取、搜索、编辑、写回。
-- 一个写作技能系统，把长篇写作、短篇拆解、扫榜、润色、风格提取等流程沉淀成可复用方法。
-- 一个数据和模型都由作者掌控的桌面应用。
+- **本地优先** —— 书籍文件、SQLite 索引、技能和会话都在本机应用数据目录；ZIP 备份和 WebDAV 同步只在作者主动操作时发生。
+- **文件即事实源** —— 人物、势力、地点、能力边界、时间线、伏笔和章节状态写进 Markdown，Agent 用搜索与读取工具查证，而不是靠聊天记忆撑长篇。
+- **Agent 真的会动手** —— 搜索、读取、写入、编辑、字数统计、结构操作、文件关联和章节流水线都是真实工具；模型不是只会给建议。
+- **单 AI 多角色** —— 默认只配置一个模型。复杂章节任务由同一个 AI 串行切换大纲编辑、正文写手、硬伤审稿、文风审稿和定稿编辑，不堆模型、不做模型投票。
+- **从选题到成稿** —— 番茄榜单、题材统计、拆文分析、写作技能与正文创作在同一个工作台里，扫榜结果能直接沉淀为项目资料。
 
-神笔写作的目标很朴素：让 AI 成为作者工作区里的执行者，而不是替代作者做最终判断。作品结构、事实源、节奏取舍和发布策略，始终应该握在作者手里。
+## 核心能力
 
-## 设计理念
+| 分区 | 能力 |
+| --- | --- |
+| 📚 书籍工作区 | 创建、打开、导入、导出书籍；文件树管理章节、设定、大纲、项目文件和资源 |
+| ✍️ 本地编辑器 | Markdown / 文本文档编辑，切换文件自动保存，支持多栏宽度拖拽与折叠 |
+| 🤖 Agent 写作面板 | 书籍内直接对话，注入当前文件、手动选择文件、技能和工作区上下文 |
+| 🚀 目标 / YOLO 模式 | 给出明确目标后连续读取、执行、检查、回写，直到完成或遇到真实阻塞 |
+| 🧰 工作区工具 | `workspace_*` 搜索、读取、写入、编辑、字数、结构、关联与章节流水线工具 |
+| 🌐 联网核验 | `web_search` / `web_read` 查证真实年代、机构、制度、价格、地理与技术细节 |
+| 🎭 章节流水线 | 单 AI 多角色写章：最终大纲、初稿、自检、硬伤审稿、文风审稿、定稿和归档 |
+| 🧩 技能库 | 内置 13 个小说创作技能，支持创建、编辑和改进本地技能 |
+| 🕸️ 文件关联图谱 | 任意工作区文件可建立带标签的多对多关系，并在图谱页查看整本书的设定网络 |
+| 📈 市场观察 | 拉取番茄榜单、查看分类与作品详情，统计题材占比、阅读占比、机会指数与风险信号 |
+| ⚙️ 模型设置 | OpenAI-compatible 接口、供应商推荐、连接测试、reasoning 参数与 OpenCode beta 请求头 |
+| 📊 用量分析 | 请求数、token、模型调用、上下文占用、年度热力图与最近日志 |
+| 💾 数据管理 | 完整 ZIP 备份恢复与 WebDAV 云备份 |
+| 🔄 自动更新 | 应用内检查更新，打开对应的 Windows EXE 或 Android APK 下载链接 |
 
-### 1. 本地优先，作品先属于你
+## 章节流水线
 
-小说正文、设定文件、项目规则、技能和应用设置都以本地数据为中心。应用支持完整 ZIP 备份和 WebDAV 备份，但备份是作者主动发起的行为。神笔写作不会把你的书籍工作区设计成某个远端服务的附属物。
-
-### 2. Markdown 是项目骨架
-
-0.5.0 之后，神笔写作更明确地把项目资料放回 Markdown：项目说明、创作规则、人物设定、世界观、时间线、伏笔、章节状态和写作记忆，都应该能被作者直接打开、阅读、修改和备份。旧式 JSON 化资料和专用维护工具会让小说项目变得不透明，也会让 Agent 把精力浪费在格式修复上；Markdown 更适合长期创作。
-
-### 3. 文件是事实源，不靠聊天记忆撑长篇
-
-长篇小说最怕“聊着聊着设定漂了”。神笔写作鼓励把人物、势力、地点、能力边界、时间线、伏笔和章节状态写进文件，再让 Agent 用搜索和读取工具查证。聊天记录可以提供上下文，但真正可靠的依据应该是项目文件。
-
-### 4. Agent 要会动手，也要可控
-
-Agent 不只是回答建议，它可以在授权范围内搜索工作区、读取文件、统计字数、改写段落、创建文件、维护关联、更新计划。普通协作模式适合边聊边改；YOLO / 自动执行适合目标明确、希望它连续推进的任务。
-
-### 5. 技能是方法论，不是提示词堆料
-
-内置技能以 `SKILL.md` 和按需参考资料组织。Agent 命中任务时先读技能说明，再根据流程读取必要材料。这样可以把“长篇续写怎么拆步骤”“短篇怎么分析反转”“去 AI 味检查哪些句式”等方法固化下来，又避免每次都把所有资料塞进上下文。
-
-### 6. 单 AI 多角色，而不是堆模型
-
-神笔写作默认只配置一个 AI。复杂章节任务通过“同一个 AI 串行切换角色”完成：大纲编辑、正文写手、硬伤审稿、文风审稿、定稿编辑。章节流水线会把最终大纲、初稿、自检、修正版、最终候选和归档清单落到文件里，适合按番茄小时推进，也便于中断后继续。
-
-### 7. 市场观察和正文创作在同一个工作台里
-
-神笔写作内置番茄榜单、分类统计和题材机会分析能力。扫榜结果可以直接沉淀成项目资料，再进入立项、设定、细纲和正文阶段。它不是只服务“写一句更漂亮”，而是服务从选题到成稿的完整创作链路。
-
-## 快速上手
-
-### 第一步：配置模型
-
-打开“设置 -> 模型设置”，选择或填写：
-
-- Base URL
-- API Key
-- Model
-- reasoning_effort 开关与强度
-- OpenCode beta 兼容请求头
-
-神笔写作以 OpenAI-compatible API 为核心接入方式，设置页内置常见供应商推荐，包括 OpenAI、Claude、Gemini、DeepSeek、Qwen、智谱 AI、Moonshot AI、MiniMax、硅基流动、OpenRouter、腾讯、ByteDance、小米 MiMo、LongCat 等。
-
-### 第二步：建立一本书
-
-在书架页新建书籍，进入工作区后可以按自己的习惯组织文件。一个常见结构是：
+完整写章、返修或定稿时，Agent 可以用 `workspace_chapter_pipeline` 在 `项目文件/章节流水线/第XXX章/` 建立一条可中断、可恢复、可审计的生产线：
 
 ```text
-设定/
-大纲/
-正文/
-项目文件/
-  章节流水线/
-.project/
-  README.md
-  memory/
+项目文件/章节流水线/第603章/
+├─ 00_manifest.md             流水线说明与固定文件清单
+├─ 00_final_outline.md        本章唯一最终大纲
+├─ 01_outline_audit.md        大纲审稿
+├─ 02_draft.md                正文初稿
+├─ 03_selfcheck.md            正文自检
+├─ 04_hard_check.md           硬伤审稿
+├─ 05_style_check.md          文风与人味检查
+├─ 06_revision.md             按必须修正项得到的修正版
+├─ 07_final_editor_check.md   定稿编辑复核
+├─ 08_final.md                未发现明显硬伤后的最终候选
+└─ 00_archive_manifest.md     完章归档清单
 ```
 
-`.project/README.md` 是本书唯一项目入口，`设定/`、`大纲/`、`正文/` 承载创作主体，`.project/memory/` 沉淀长期事实、伏笔台账、人物状态和时间线。`项目文件/章节流水线/` 保存章节生产过程文件，不直接等同于正式正文。
+角色顺序固定为：**大纲编辑 → 大纲审稿 → 正文写手 → 硬伤审稿 → 文风审稿 → 定稿编辑 → 归档维护**。同一个 AI 在每一步只做该角色的事：
 
-### 第三步：在工作区里写作
+- 正文阶段不得私自改最终大纲，不得新增大纲外重大事实。
+- 审稿报告统一使用 `问题 / 证据 / 影响 / 最小修法`。
+- 通过时写“未发现明显硬伤”并列残余风险，不写绝对完美。
+- 未经作者明确要求，不把 `08_final.md` 自动覆盖到正式正文卷。
 
-左侧文件树管理章节和设定，中间编辑器写正文，右侧 Agent 面板用于协作。你可以让 Agent：
+流水线文件是过程产物。作者接受最终候选后，正文才写入 `正文/`，事实变化同步回 `.project/memory/`。
 
-- 读取当前章节并提出节奏问题。
-- 根据设定文件续写下一场戏。
-- 把一段正文改得更像目标风格。
-- 检查前后设定是否矛盾。
-- 统计章节字数、整理细纲、生成状态文件。
+## 架构
 
-### 第四步：启用技能
+```mermaid
+flowchart TB
+  subgraph WebView["WebView · React 19"]
+    UI["书籍工作区<br/>文件树 · 编辑器 · Agent 面板"]
+    Harness["pi AgentHarness<br/>会话 · 工具调用 · 上下文压缩"]
+  end
 
-进入技能页查看内置技能，按项目需要启用。任务明显匹配某个技能时，Agent 会先读取该技能，再执行对应流程。
+  subgraph Core["Tauri 2 · Rust"]
+    Cmd["工作区命令层<br/>读 / 写 / 搜索 / 索引 / 关联"]
+    Proxy["模型流式代理<br/>reqwest · SSE 原始字节透传"]
+    DB[("SQLite<br/>app.db · .index.db")]
+  end
 
-### 第五步：备份与迁移
+  UI <--> Harness
+  Harness <-->|"Tauri IPC"| Cmd
+  Harness -->|"OpenAI-compatible"| Proxy
+  Cmd --> DB
+  Cmd --> Files["books/&lt;书名&gt;/<br/>Markdown 工作区"]
+```
 
-在“设置 -> 数据管理”中可以导出完整 ZIP 备份，也可以配置 WebDAV 后上传或下载云端备份。建议在长篇项目进入稳定连载后定期备份。
+关键设计：**Agent 运行时与 UI 同在前端，文件、索引和模型请求经过 Rust**。目录读取、FTS5 搜索、写入锁和越界校验在工作区命令层；模型流式响应由 Rust 代理直通原始字节，交给 OpenAI SDK / pi-ai 按 SSE 协议解析。
 
-## 核心功能
+## 快速开始
 
-| 功能                 | 说明                                                                    |
-| -------------------- | ----------------------------------------------------------------------- |
-| 书籍工作区           | 创建、打开、导入、导出书籍；用文件树管理章节、设定、素材和项目文件      |
-| 本地编辑器           | 支持 Markdown / 文本文档编辑，切换文件时自动保存                        |
-| Agent 写作面板       | 在书籍内直接对话，支持当前文件、手动选择文件和技能上下文                |
-| YOLO 自动执行        | 给出明确目标后连续读取、执行、检查和回写，直到完成或遇到真实阻塞        |
-| pi AgentHarness 会话 | 长篇会话落在每本书自己的持久 jsonl 会话中，支持真实上下文压缩           |
-| 工作区工具           | 搜索、读取、写入、编辑、字数统计、结构操作、关系维护等工具供 Agent 调用 |
-| 章节流水线           | 单 AI 多角色写章：最终大纲、初稿、自检、硬伤审稿、文风审稿、定稿和归档 |
-| 项目记忆             | 通过 `.project/memory`、设定文件、风格文件和章节线索维护长篇事实源      |
-| 文件关联图谱         | 任意工作区文件可建立关系，并在图谱页查看整本书的设定网络                |
-| 技能库               | 内置 13 个小说创作技能，也可创建和改进自己的本地技能                    |
-| 番茄榜单             | 拉取榜单、查看分类、打开作品详情，辅助选题与拆文                        |
-| 数据统计             | 对榜单进行题材占比、阅读占比、机会指数、风险信号等统计分析              |
-| 模型设置             | 支持 OpenAI-compatible 接口、供应商推荐、连接测试和 reasoning 参数      |
-| 用量分析             | 查看请求数、token、模型调用、上下文占用和最近日志                       |
-| 数据备份             | 支持完整 ZIP 备份恢复和 WebDAV 云备份                                   |
-| 自动更新             | 应用内检查更新，打开对应 Windows EXE 或 Android APK 下载链接            |
+**环境要求**：Node.js 22+、npm 10+、Rust stable，以及 Tauri 2 对应平台的系统依赖。Windows 桌面端还需要 WebView2；Android 构建需要 Android Studio / NDK。
+
+```bash
+git clone https://github.com/qgming/ainovelstudio.git
+cd ainovelstudio
+npm ci
+npm run tauri -- dev
+```
+
+首次配置：
+
+1. 打开「设置 → 模型设置」。
+2. 填写 OpenAI 兼容服务的 Base URL、API Key 和 Model。
+3. 按需开启 reasoning 与强度；部分网关需要勾选 OpenCode beta 兼容请求头。
+4. 在「设置 → 数据管理」检查备份策略，或继续使用默认本地存储。
+
+> 推荐 Node.js 22/24 LTS。Node 26 的全局 `localStorage` 会与 jsdom 测试环境冲突，运行测试时需要 `NODE_OPTIONS="--localstorage-file=<path>"`，或改用已兼容的 Node 版本。
+
+## 构建与打包
+
+```bash
+npm run build          # 类型检查 + 构建前端
+npm run tauri -- build # Tauri 桌面构建
+npm run build:exe      # Windows NSIS 安装包
+npm run build:android  # Android APK（arm64）
+```
+
+发布脚本会把产物收集到 `release-packages/`，并写入 `app.json` 更新清单，供应用内自动更新读取。
+
+## 数据目录
+
+Windows 下应用数据位于 `%APPDATA%\com.qgming.ainovelstudio\`（其他平台由 Tauri `app_data_dir` 决定）：
+
+```text
+com.qgming.ainovelstudio/
+├── data/
+│   └── app.db                 # 设置、会话、用量、AGENTS.md、榜单快照
+├── books/
+│   └── <书名>/
+│       ├── .project/
+│       │   ├── README.md      # 本书唯一项目入口
+│       │   └── memory/        # 长期事实、伏笔台账、人物状态、时间线
+│       ├── 设定/
+│       ├── 大纲/
+│       ├── 正文/
+│       ├── 项目文件/
+│       │   └── 章节流水线/
+│       ├── .sessions/         # pi jsonl 持久会话
+│       ├── .index.db          # FTS5 搜索索引与文件关联
+│       └── .meta.json         # 书籍内部元信息
+└── skills/
+    └── <skill-id>/            # SKILL.md + references/ + templates/
+```
+
+`.project/`、`.sessions/`、`.index.db` 和 `.meta.json` 是工作区内部文件，不出现在用户文件树中。完整 ZIP 备份会包含 `app.db`、`books/` 和 `skills/`。
+
+## 开发
+
+| 命令 | 说明 |
+| --- | --- |
+| `npm run dev` | 只启动 Vite 前端 |
+| `npm run tauri -- dev` | 启动完整桌面开发环境 |
+| `npm run typecheck` | TypeScript 类型检查 |
+| `npm test` | Vitest 单元测试（排除真实模型集成测试） |
+| `npm run test:integration` | 真实模型冒烟测试，需要 `REAL_PROVIDER_BASE_URL` / `REAL_PROVIDER_API_KEY` / `REAL_PROVIDER_MODEL` |
+| `cargo test --manifest-path src-tauri/Cargo.toml` | Rust 后端测试 |
+| `npm run build` | 前端类型检查与生产构建 |
+
+### 项目结构
+
+```text
+.
+├─ src/
+│  ├─ app/                  应用壳、路由、标题栏和启动副作用
+│  ├─ features/             books / agent / skills / settings / leaderboard / update
+│  ├─ shared/               通用 UI、hooks、主题和工具函数
+│  └─ assets/               前端静态资源
+├─ src-tauri/
+│  ├─ src/                  app / domains / infrastructure
+│  ├─ resources/skills      内置写作技能（13 个）
+│  ├─ resources/config      默认 AGENTS 规则
+│  └─ icons/                应用图标
+├─ scripts/                 发布打包辅助脚本
+└─ release-packages/        本地发布产物目录
+```
 
 ## 内置技能
 
-当前内置 13 个技能，覆盖小说项目从立项、拆解、写作、改编到质检的常见环节。
+| 技能 | 用途 |
+| --- | --- |
+| `story-long-write` | 长篇章节写作、续写、返修和推进 |
+| `story-long-analyze` | 长篇拆文、结构分析、人物与节奏分析 |
+| `story-long-scan` | 长篇扫榜、题材研究、市场观察 |
+| `story-short-write` | 短篇构思、正文写作与成稿 |
+| `story-short-analyze` | 短篇结构拆解、反转复盘、案例分析 |
+| `story-short-scan` | 短篇题材扫描、案例搜集与机会判断 |
+| `story-prose-craft` | 正文落笔技法：视角、动作、对话、节奏、标点、人设味 |
+| `story-deslop` | 去 AI 味、清理模板句、提升表达的人味和具体感 |
+| `story-author-style` | 提取或套用作者风格基因，辅助风格化写作 |
+| `story-continuity-audit` | 检查连续性、伏笔、人设、时间线和能力边界问题 |
+| `story-rewrite-adapt` | 长短篇互改、平台适配、旧稿改编和调性重做 |
+| `story-title-blurb` | 书名、简介、标签、卖点包装与门面优化 |
+| `skill-creator` | 把反复使用的方法、风格或检查清单沉淀为新技能 |
 
-| 技能                     | 用途                                               |
-| ------------------------ | -------------------------------------------------- |
-| `story-long-write`       | 长篇章节写作、续写、返修和推进                     |
-| `story-long-analyze`     | 长篇拆文、结构分析、人物与节奏分析                 |
-| `story-long-scan`        | 长篇扫榜、题材研究、市场观察                       |
-| `story-short-write`      | 短篇构思、正文写作与成稿                           |
-| `story-short-analyze`    | 短篇结构拆解、反转复盘、案例分析                   |
-| `story-short-scan`       | 短篇题材扫描、案例搜集与机会判断                   |
-| `story-prose-craft`      | 正文落笔技法：视角、动作、对话、节奏、标点、人设味 |
-| `story-deslop`           | 去 AI 味、清理模板句、提升表达的人味和具体感       |
-| `story-author-style`     | 提取或套用作者风格基因，辅助风格化写作             |
-| `story-continuity-audit` | 检查连续性、伏笔、人设、时间线和能力边界问题       |
-| `story-rewrite-adapt`    | 长短篇互改、平台适配、旧稿改编和调性重做           |
-| `story-title-blurb`      | 书名、简介、标签、卖点包装与门面优化               |
-| `skill-creator`          | 把反复使用的方法、风格或检查清单沉淀为新技能       |
+技能不是越多越好。写长篇时启用长篇写作、正文技法和连续性检查；拆文时启用分析与扫榜；终稿阶段再启用去 AI 味和门面包装。
 
-技能不是越多越好。建议按当前任务启用：写长篇时启用长篇写作、正文技法、连续性检查；拆文时启用分析和扫榜；终稿阶段再启用去 AI 味和门面包装。
+## 怎么和 Agent 协作
 
-## 典型工作流
-
-### 长篇连载推进
-
-1. 新建书籍，整理 `正文/`、`设定/`、`大纲/` 和 `.project/memory/`。
-2. 在 `.project/README.md` 写清题材、主角、目标读者和当前进度。
-3. 启用 `story-long-write`、`story-prose-craft`、`story-continuity-audit`。
-4. 普通续写让 Agent 先读取相关设定和上一章，再续写、返修或整理细纲。
-5. 完整写章或定稿时，使用 `项目文件/章节流水线/第XXX章/`：先收敛 `00_final_outline.md`，再产出初稿、自检、硬伤审稿、文风审稿、修正版和最终候选。
-6. 作者接受最终候选后，把正文写入 `正文/`，并把新事实写回 `.project/memory/`。
-
-### 拆文与题材研究
-
-1. 在排行榜页查看番茄榜单，进入数据统计页观察题材占比、阅读占比和机会指数。
-2. 把候选作品、题材观察和拆解目标整理到素材文件。
-3. 启用 `story-long-analyze` 或 `story-short-analyze`。
-4. 让 Agent 对章节样本做结构、人物、爽点、反转、节奏和读者预期分析。
-5. 将结论沉淀为立项文档、题材卡、细纲模板或新技能。
-
-### 旧稿改编
-
-1. 导入旧稿和原始设定。
-2. 启用 `story-rewrite-adapt`、`story-author-style`、`story-title-blurb`。
-3. 先让 Agent 判断适配方向：长改短、短改长、换平台、换调性或重做门面。
-4. 确认改编方案后分章节执行，必要时维护文件关联和 `.project/memory/`。
-5. 成稿后用 `story-continuity-audit` 和 `story-deslop` 做最后体检。
-
-### 建立个人写作方法库
-
-1. 当某套流程反复使用，比如“我的女频开篇检查清单”，启用 `skill-creator`。
-2. 让 Agent 把流程整理成 `SKILL.md`，长资料拆进 `references/`。
-3. 在后续项目中启用这个技能，让 Agent 按你的方法执行。
-
-## Agent 协作方式
-
-神笔写作中的 Agent 可以读取当前工作区，但它不会凭空知道所有文件内容。为了获得更稳定的结果，建议给它明确的目标和事实入口。
-
-好的任务示例：
+Agent 能读取当前工作区，但不会凭空知道所有文件内容。为了获得稳定结果，建议给它明确的目标和事实入口。
 
 ```text
 请读取 正文/第012章.md、设定/主角.md 和 .project/memory/能力体系.md，
@@ -218,69 +247,15 @@ Agent 不只是回答建议，它可以在授权范围内搜索工作区、读�
 把当前章节去 AI 味。保留剧情信息，不扩写，重点处理模板句、空泛心理描写和不自然对话。
 ```
 
-如果任务很大，建议先让 Agent 制定计划；如果目标清楚、上下文充分，可以使用 YOLO / 自动执行让它连续推进。
+任务很大时先让 Agent 制定计划；目标清楚、上下文充分时，可以切到目标 / YOLO 模式让它连续推进。
 
 ## 数据与隐私
 
-- 书籍、技能、设置、会话和应用状态以本地数据库与本地资源目录为主。
+- 书籍、技能、设置、会话和索引以本地文件与 SQLite 为主。
 - 模型请求会发送你选择给 Agent 的上下文，包括对话、选中文件、技能规则、工具结果和必要的项目结构。
 - WebDAV 备份只在你配置并主动使用时上传。
 - API Key 存储在本地应用设置中，请保护好设备和备份文件。
 - 使用第三方模型供应商时，请同时遵守对应供应商的数据政策。
-
-## 开发者
-
-### 技术栈
-
-- Tauri 2
-- React 19
-- TypeScript 6
-- Vite 8
-- Tailwind CSS 4
-- Zustand
-- pi AgentHarness / pi-ai
-- Rust + SQLite
-
-### 本地启动
-
-```bash
-npm install
-npm run tauri -- dev
-```
-
-### 测试
-
-```bash
-npm test
-npm run typecheck
-cargo test --manifest-path src-tauri/Cargo.toml
-```
-
-### 打包
-
-```bash
-npm run build:exe
-npm run build:android
-```
-
-### 项目结构
-
-```text
-.
-├─ src/
-│  ├─ app/                  应用壳、路由、标题栏和启动副作用
-│  ├─ features/             books / agent / skills / settings / leaderboard / update
-│  ├─ shared/               通用 UI、hooks、主题和工具函数
-│  └─ assets/               前端静态资源
-├─ src-tauri/
-│  ├─ src/                  app / domains / infrastructure
-│  ├─ resources/skills      内置写作技能
-│  ├─ resources/config      默认 AGENTS 规则
-│  └─ icons/                应用图标
-├─ docs/releases/           版本更新日志
-├─ scripts/                 发布打包辅助脚本
-└─ release-packages/        本地发布产物目录
-```
 
 ## 适合谁
 
