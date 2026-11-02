@@ -1,6 +1,6 @@
 import type { AgentProviderConfig } from "@features/settings/stores/useAgentSettingsStore";
-import { complete, type AssistantMessage } from "@earendil-works/pi-ai";
-import { toPiModel, toPiReasoningEffort } from "../pi/models";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+import { createPiModelRuntime, toPiReasoningEffort } from "../pi/models";
 import { normalizeProviderConfig } from "./providerConfig";
 import { classifyRequestError } from "./providerProbeErrors";
 import {
@@ -171,14 +171,14 @@ async function executeProviderProbe(providerConfig: AgentProviderConfig): Promis
   let httpStatus: number | undefined;
 
   try {
-    const message = await complete(
-      toPiModel(providerConfig),
+    const { model, models } = createPiModelRuntime(providerConfig);
+    const message = await models.complete(
+      model,
       {
         systemPrompt: "You are a connection test. Reply with the single word: ok.",
         messages: [{ role: "user", content: "ping", timestamp: Date.now() }],
       },
       {
-        apiKey: providerConfig.apiKey.trim(),
         reasoningEffort: toPiReasoningEffort(providerConfig),
         onResponse: (response) => {
           httpStatus = response.status;

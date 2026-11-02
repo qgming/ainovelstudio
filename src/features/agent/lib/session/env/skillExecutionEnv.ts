@@ -8,7 +8,7 @@
 // 与书内容 env(tauriExecutionEnv) / 会话 env(sessionExecutionEnv) 区别：
 // 那两个分别锁 books/<id>/ 与 .sessions/；本适配器锁 app_data_dir/skills/，专供 loadSkills。
 
-import type { ExecutionEnv, ExecutionEnvExecOptions, FileInfo } from "@earendil-works/pi-agent-core";
+import type { ExecutionEnv, FileInfo, ShellExecOptions } from "@earendil-works/pi-agent-core";
 import { ExecutionError, FileError, err, ok } from "@earendil-works/pi-agent-core";
 import { skillFsFileInfo, skillFsListDir, skillFsRead } from "@features/skills/api/skillApi";
 
@@ -143,7 +143,7 @@ export function createSkillExecutionEnv(): ExecutionEnv {
       // 无资源需释放。
     },
 
-    async exec(_command: string, _options?: ExecutionEnvExecOptions) {
+    async exec(_command: string, _options?: ShellExecOptions) {
       return err(new ExecutionError("shell_unavailable", "技能目录不支持执行 shell 命令。"));
     },
   };

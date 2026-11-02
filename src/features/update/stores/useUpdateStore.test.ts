@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import packageJson from "../../../../package.json";
 import { useUpdateStore } from "./useUpdateStore";
 
 const {
@@ -37,6 +38,17 @@ function resetStore() {
   });
 }
 
+function nextPatchVersion(version: string) {
+  const parts = version.split(".").map((part) => Number.parseInt(part, 10));
+  const major = Number.isFinite(parts[0]) ? parts[0] : 0;
+  const minor = Number.isFinite(parts[1]) ? parts[1] : 0;
+  const patch = Number.isFinite(parts[2]) ? parts[2] : 0;
+  return `${major}.${minor}.${patch + 1}`;
+}
+
+const CURRENT_VERSION = packageJson.version;
+const NEXT_VERSION = nextPatchVersion(CURRENT_VERSION);
+
 describe("updateStore", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -62,19 +74,19 @@ describe("updateStore", () => {
 
   it("检测到新版本后会保存更新摘要", async () => {
     fetchLatestDirectUpdateMock.mockResolvedValue({
-      downloadUrl: "https://example.com/ainovelstudio_0.5.1_windows_x64.exe",
+      downloadUrl: `https://example.com/ainovelstudio_${NEXT_VERSION}_windows_x64.exe`,
       notes: "修复若干问题",
       packageKind: "exe",
       publishedAt: "2026-04-21T00:00:00Z",
-      version: "0.5.1",
+      version: NEXT_VERSION,
     });
 
     await useUpdateStore.getState().checkForUpdates();
 
     expect(useUpdateStore.getState().status).toBe("available");
     expect(useUpdateStore.getState().updateSummary).toMatchObject({
-      currentVersion: "0.5.0",
-      version: "0.5.1",
+      currentVersion: CURRENT_VERSION,
+      version: NEXT_VERSION,
     });
   });
 
@@ -104,18 +116,18 @@ describe("updateStore", () => {
 
   it("启动时静默检查更新并保留可用版本", async () => {
     fetchLatestDirectUpdateMock.mockResolvedValue({
-      downloadUrl: "https://example.com/ainovelstudio_0.5.1_windows_x64.exe",
+      downloadUrl: `https://example.com/ainovelstudio_${NEXT_VERSION}_windows_x64.exe`,
       notes: "修复若干问题",
       packageKind: "exe",
       publishedAt: "2026-04-21T00:00:00Z",
-      version: "0.5.1",
+      version: NEXT_VERSION,
     });
 
     await useUpdateStore.getState().runStartupUpdateFlow();
 
     expect(fetchLatestDirectUpdateMock).toHaveBeenCalledTimes(1);
     expect(useUpdateStore.getState().status).toBe("available");
-    expect(useUpdateStore.getState().updateSummary?.version).toBe("0.5.1");
+    expect(useUpdateStore.getState().updateSummary?.version).toBe(NEXT_VERSION);
     expect(toastMock.success).not.toHaveBeenCalled();
   });
 });

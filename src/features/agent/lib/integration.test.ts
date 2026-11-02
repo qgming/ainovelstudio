@@ -1,22 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  streamSimple,
+  createAssistantMessageEventStream,
   type AssistantMessage,
   type Context,
   type Model,
+  type ProviderStreams,
   type SimpleStreamOptions,
 } from "@earendil-works/pi-ai";
 import { invoke } from "@tauri-apps/api/core";
 import { DEFAULT_MAIN_AGENT_MARKDOWN } from "./prompt-context";
 import { createWritingAgentSession } from "./session/session";
 import { buildPiTools } from "./pi/buildPiTools";
+import { setPiProviderStreamsForTesting } from "./pi/models";
 import type { AgentPart } from "./types";
 
 // ============ CP-C：harness 路径的 pi mock 范式 ============
 //
 // CP-C 起，写作 Agent 走 AgentHarness，引擎内部用 pi 的 streamSimple（无 streamFn 注入点）。
 // 因此本测试改为：
-// - vi.mock("@earendil-works/pi-ai")：把 streamSimple 换成可配置 mock，保留其余真实导出。
+// - setPiProviderStreamsForTesting()：把本项目自定义 provider 的 streamSimple 换成可配置 mock。
 //   mock 捕获 harness 传入的 Context（断言系统提示/消息），并按配置吐出 AssistantMessage 流。
 // - vi.mock("@tauri-apps/api/core")：用内存 FS 承接 session_fs_*（pi JsonlSessionRepo 落盘）。
 //
@@ -26,38 +28,37 @@ import type { AgentPart } from "./types";
 let streamFinals: AssistantMessage[] = [];
 let streamContexts: Context[] = [];
 
-vi.mock("@earendil-works/pi-ai", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@earendil-works/pi-ai")>();
-  return {
-    ...actual,
-    streamSimple: vi.fn(
-      (_model: Model<"openai-completions">, context: Context, _options?: SimpleStreamOptions) => {
-        streamContexts.push(context);
-        const callIndex = streamContexts.length - 1;
-        const final = streamFinals[Math.min(callIndex, streamFinals.length - 1)];
-        const stream = actual.createAssistantMessageEventStream();
-        const partial: AssistantMessage = { ...final, content: [] };
-        queueMicrotask(() => {
-          stream.push({ type: "start", partial });
-          let textIndex = 0;
-          for (const block of final.content) {
-            if (block.type === "text") {
-              stream.push({ type: "text_delta", contentIndex: textIndex, delta: block.text, partial });
-              textIndex += 1;
-            }
-          }
-          if (final.stopReason === "error" || final.stopReason === "aborted") {
-            stream.push({ type: "error", reason: final.stopReason, error: final });
-          } else {
-            stream.push({ type: "done", reason: final.stopReason as "stop" | "length" | "toolUse", message: final });
-          }
-          stream.end(final);
-        });
-        return stream;
-      },
-    ),
-  };
-});
+const mockStreamSimple = vi.fn(
+  (_model: Model<any>, context: Context, _options?: SimpleStreamOptions) => {
+    streamContexts.push(context);
+    const callIndex = streamContexts.length - 1;
+    const final = streamFinals[Math.min(callIndex, streamFinals.length - 1)];
+    const stream = createAssistantMessageEventStream();
+    const partial: AssistantMessage = { ...final, content: [] };
+    queueMicrotask(() => {
+      stream.push({ type: "start", partial });
+      let textIndex = 0;
+      for (const block of final.content) {
+        if (block.type === "text") {
+          stream.push({ type: "text_delta", contentIndex: textIndex, delta: block.text, partial });
+          textIndex += 1;
+        }
+      }
+      if (final.stopReason === "error" || final.stopReason === "aborted") {
+        stream.push({ type: "error", reason: final.stopReason, error: final });
+      } else {
+        stream.push({ type: "done", reason: final.stopReason as "stop" | "length" | "toolUse", message: final });
+      }
+      stream.end(final);
+    });
+    return stream;
+  },
+);
+
+const mockProviderStreams: ProviderStreams = {
+  stream: mockStreamSimple as ProviderStreams["stream"],
+  streamSimple: mockStreamSimple as ProviderStreams["streamSimple"],
+};
 
 // 内存会话 FS：承接 session_fs_* 命令，模拟 per-book .sessions/ 真实文件读写。
 // session_fs_* 命令现以 bookId(UUID) 为解析 key（不再是 rootPath 展示串）。
@@ -227,11 +228,13 @@ describe("agent session (streaming)", () => {
     sessionFiles.clear();
     setStreamFinals(textFinal("收到"));
     vi.mocked(invoke).mockClear();
-    vi.mocked(streamSimple).mockClear();
+    mockStreamSimple.mockClear();
+    setPiProviderStreamsForTesting(mockProviderStreams);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    setPiProviderStreamsForTesting(null);
   });
 
   it("未配置 provider 时 yield 提示文本", async () => {
@@ -290,7 +293,7 @@ describe("agent session (streaming)", () => {
       parts.push(part);
     }
 
-    expect(vi.mocked(streamSimple)).toHaveBeenCalledTimes(1);
+    expect(mockStreamSimple).toHaveBeenCalledTimes(1);
     // part 现额外携带 messageId（用于 mergeParts 路由），此处只校验内容序列。
     expect(parts).toMatchObject([
       { type: "text-delta", delta: "你好" },
@@ -369,7 +372,7 @@ describe("agent session (streaming)", () => {
     }
 
     // harness 经 createStreamFn 把 abort 信号放在 streamSimple 第 3 参 options.signal。
-    const call = vi.mocked(streamSimple).mock.calls[0];
+    const call = mockStreamSimple.mock.calls[0];
     const options = call?.[2];
     expect(options?.signal).toBeInstanceOf(AbortSignal);
   });
@@ -760,7 +763,7 @@ describe("agent session (streaming)", () => {
       // drain stream
     }
 
-    expect(vi.mocked(streamSimple)).toHaveBeenCalledTimes(1);
+    expect(mockStreamSimple).toHaveBeenCalledTimes(1);
     const context = lastStreamContext();
     expect(context.systemPrompt ?? "").toContain("workspace_path");
     expect(context.tools?.some((t) => t.name === "workspace_path")).toBe(true);

@@ -1,22 +1,43 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AssistantMessage, ProviderResponse, ProviderStreamOptions } from "@earendil-works/pi-ai";
-
-// 只 mock pi-ai 的 complete（网络调用），其余（Type/validateToolCall）用真实实现，
-// 以便结构化输出（generateAgentObject）走真实的 TypeBox 校验路径。
-const { mockComplete } = vi.hoisted(() => ({
-  mockComplete: vi.fn(),
-}));
-
-vi.mock("@earendil-works/pi-ai", async () => {
-  const actual = await vi.importActual<typeof import("@earendil-works/pi-ai")>("@earendil-works/pi-ai");
-  return {
-    ...actual,
-    complete: mockComplete,
-  };
-});
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createAssistantMessageEventStream,
+  type AssistantMessage,
+  type Context,
+  type Model,
+  type ProviderResponse,
+  type ProviderStreams,
+  type ProviderStreamOptions,
+} from "@earendil-works/pi-ai";
 
 import { generateAgentObject, generateAgentText, testAgentProviderConnection } from "./index";
 import { Type } from "@earendil-works/pi-ai";
+import { setPiProviderStreamsForTesting } from "../pi/models";
+
+const mockStream = vi.fn(
+  (model: Model<any>, _context: Context, options?: ProviderStreamOptions) => {
+    const stream = createAssistantMessageEventStream();
+    const response = mockResponses[Math.min(mockStream.mock.calls.length - 1, mockResponses.length - 1)];
+    queueMicrotask(async () => {
+      await options?.onResponse?.({ status: response.httpStatus, headers: {} } as ProviderResponse, model);
+      const partial: AssistantMessage = { ...response.message, content: [] };
+      stream.push({ type: "start", partial });
+      if (response.message.stopReason === "error" || response.message.stopReason === "aborted") {
+        stream.push({ type: "error", reason: response.message.stopReason, error: response.message });
+      } else {
+        stream.push({ type: "done", reason: response.message.stopReason as "stop" | "length" | "toolUse", message: response.message });
+      }
+      stream.end(response.message);
+    });
+    return stream;
+  },
+);
+
+const mockProviderStreams: ProviderStreams = {
+  stream: mockStream as ProviderStreams["stream"],
+  streamSimple: mockStream as ProviderStreams["streamSimple"],
+};
+
+let mockResponses: Array<{ message: AssistantMessage; httpStatus: number }> = [];
 
 // 构造一个最小可用的 AssistantMessage。
 function buildAssistantMessage(overrides: Partial<AssistantMessage> = {}): AssistantMessage {
@@ -40,19 +61,20 @@ function buildAssistantMessage(overrides: Partial<AssistantMessage> = {}): Assis
   };
 }
 
-// 模拟 complete：可注入返回的消息，并可通过 onResponse 注入 HTTP 状态码。
+// 模拟 provider stream：可注入返回的消息，并可通过 onResponse 注入 HTTP 状态码。
 function mockCompleteResolve(message: AssistantMessage, httpStatus = 200) {
-  mockComplete.mockImplementation(
-    async (_model: unknown, _context: unknown, options?: ProviderStreamOptions) => {
-      await options?.onResponse?.({ status: httpStatus, headers: {} } as ProviderResponse, _model as never);
-      return message;
-    },
-  );
+  mockResponses = [{ message, httpStatus }];
 }
 
 describe("modelGateway", () => {
   beforeEach(() => {
-    mockComplete.mockReset();
+    mockStream.mockClear();
+    mockResponses = [];
+    setPiProviderStreamsForTesting(mockProviderStreams);
+  });
+
+  afterEach(() => {
+    setPiProviderStreamsForTesting(null);
   });
 
   it("缺少 Base URL 时返回配置错误", async () => {
@@ -129,7 +151,7 @@ describe("modelGateway", () => {
       }),
     ).rejects.toThrow("Base URL 格式无效，请填写完整地址。");
 
-    expect(mockComplete).not.toHaveBeenCalled();
+    expect(mockStream).not.toHaveBeenCalled();
   });
 
   it("非流式生成从 AssistantMessage 提取文本", async () => {
@@ -149,7 +171,7 @@ describe("modelGateway", () => {
       }),
     ).resolves.toBe("压缩摘要");
 
-    expect(mockComplete).toHaveBeenCalledTimes(1);
+    expect(mockStream).toHaveBeenCalledTimes(1);
   });
 
   it("非流式生成失败（stopReason=error）时抛出错误", async () => {
@@ -201,7 +223,7 @@ describe("modelGateway", () => {
     expect(result).toEqual({ summary: "高密度摘要" });
 
     // 应强制调用目标结构化工具。
-    const options = mockComplete.mock.calls[0]?.[2] as ProviderStreamOptions | undefined;
+    const options = mockStream.mock.calls[0]?.[2] as ProviderStreamOptions | undefined;
     expect(options?.toolChoice).toEqual({
       type: "function",
       function: { name: "compaction_summary" },

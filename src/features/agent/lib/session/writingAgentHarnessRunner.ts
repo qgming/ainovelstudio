@@ -13,7 +13,8 @@
 // - 事件桥接仍复用 AgentEventAdapter（pi AgentEvent → AgentPart）。
 
 import type { AgentHarness, AgentHarnessEvent, AgentMessage } from "@earendil-works/pi-agent-core";
-import { DEFAULT_COMPACTION_SETTINGS, shouldCompact } from "@earendil-works/pi-agent-core";
+import { DEFAULT_COMPACTION_SETTINGS, calculateContextTokens, shouldCompact } from "@earendil-works/pi-agent-core";
+import type { Usage } from "@earendil-works/pi-ai";
 import { logPromptDebug } from "../utils/debug";
 import { createAsyncQueue } from "./partQueue";
 import type { AgentSessionEvent } from "./events";
@@ -61,6 +62,18 @@ function buildTurnContent(prompt: string, context: WritingRuntimeContext): strin
 // 运行时控制块注入标记：用于在 context 钩子里识别并剔除上一轮注入的旧块，
 // 避免每次 LLM 请求都堆叠一条，导致 messages 越积越多。
 const RUNTIME_CONTEXT_MARKER = "<runtime_context>";
+
+function toPiUsage(usage: AgentUsage): Usage {
+  return {
+    input: usage.noCacheTokens,
+    output: usage.outputTokens,
+    cacheRead: usage.cacheReadTokens,
+    cacheWrite: usage.cacheWriteTokens,
+    reasoning: usage.reasoningTokens,
+    totalTokens: usage.totalTokens,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+  };
+}
 
 function messageHasRuntimeContext(message: AgentMessage): boolean {
   if (message.role !== "user") return false;
@@ -127,7 +140,8 @@ async function maybeCompactSession(
   if (abortSignal.aborted || !latestUsage) return;
   const contextWindow = harness.getModel().contextWindow;
   if (!contextWindow || contextWindow <= 0) return;
-  if (!shouldCompact(latestUsage.totalTokens, contextWindow, DEFAULT_COMPACTION_SETTINGS)) {
+  const contextTokens = calculateContextTokens(toPiUsage(latestUsage));
+  if (!shouldCompact(contextTokens, contextWindow, DEFAULT_COMPACTION_SETTINGS)) {
     return;
   }
   try {

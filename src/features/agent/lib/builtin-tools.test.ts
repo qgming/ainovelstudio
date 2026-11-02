@@ -1002,6 +1002,98 @@ describe("createWorkspaceToolset", () => {
     expect(listed.ok).toBe(true);
     expect(listed.data).toMatchObject({ relations: [{ id: "rel-1", relationship: "出场人物" }] });
   });
+
+  it("workspace_chapter_pipeline 会创建标准角色化章节流水线文件", async () => {
+    const onWorkspaceMutated = vi.fn().mockResolvedValue(undefined);
+    const rootPath = "C:/books/北境余烬";
+    const toolset = createWorkspaceToolset({ onWorkspaceMutated, bookId: rootPath, displayPath: rootPath });
+    mockWriteWorkspaceTextFile.mockResolvedValue(undefined);
+
+    const initialized = await toolset.workspace_chapter_pipeline.execute({
+      action: "init",
+      chapter: "7",
+    });
+
+    expect(mockWriteWorkspaceTextFile).toHaveBeenCalledWith(
+      rootPath,
+      "项目文件/章节流水线/第007章/00_manifest.md",
+      expect.stringContaining("角色化章节流水线"),
+      undefined,
+    );
+    expect(mockWriteWorkspaceTextFile).toHaveBeenCalledWith(
+      rootPath,
+      "项目文件/章节流水线/第007章/00_final_outline.md",
+      expect.stringContaining("# 第007章 最终大纲"),
+      undefined,
+    );
+    expect(initialized).toMatchObject({
+      ok: true,
+      data: {
+        chapter: "第007章",
+        directory: "项目文件/章节流水线/第007章",
+        paths: [
+          "项目文件/章节流水线/第007章/00_manifest.md",
+          "项目文件/章节流水线/第007章/00_final_outline.md",
+        ],
+      },
+    });
+
+    const savedDraft = await toolset.workspace_chapter_pipeline.execute({
+      action: "save_draft",
+      chapter: "第007章",
+      content: "正文初稿",
+    });
+
+    expect(mockWriteWorkspaceTextFile).toHaveBeenCalledWith(
+      rootPath,
+      "项目文件/章节流水线/第007章/02_draft.md",
+      "正文初稿",
+      undefined,
+    );
+    expect(savedDraft.data).toMatchObject({
+      paths: ["项目文件/章节流水线/第007章/02_draft.md"],
+    });
+
+    const hardCheck = await toolset.workspace_chapter_pipeline.execute({
+      action: "save_report",
+      chapter: "7",
+      stage: "hard_check",
+    });
+
+    expect(mockWriteWorkspaceTextFile).toHaveBeenCalledWith(
+      rootPath,
+      "项目文件/章节流水线/第007章/04_hard_check.md",
+      expect.stringContaining("# 第007章 硬伤审稿"),
+      undefined,
+    );
+    expect(hardCheck.data).toMatchObject({
+      paths: ["项目文件/章节流水线/第007章/04_hard_check.md"],
+    });
+
+    const archive = await toolset.workspace_chapter_pipeline.execute({
+      action: "build_archive_manifest",
+      chapter: "7",
+      finalChapterPath: "正文/第007章.md",
+      residualRisks: ["下一章需回收账本伏笔"],
+    });
+
+    expect(mockWriteWorkspaceTextFile).toHaveBeenCalledWith(
+      rootPath,
+      "项目文件/章节流水线/第007章/00_archive_manifest.md",
+      expect.stringContaining("最终正文路径: 正文/第007章.md"),
+      undefined,
+    );
+    expect(mockWriteWorkspaceTextFile).toHaveBeenCalledWith(
+      rootPath,
+      "项目文件/章节流水线/第007章/00_archive_manifest.md",
+      expect.stringContaining("- 下一章需回收账本伏笔"),
+      undefined,
+    );
+    expect(archive.data).toMatchObject({
+      paths: ["项目文件/章节流水线/第007章/00_archive_manifest.md"],
+    });
+    expect(onWorkspaceMutated).toHaveBeenCalledTimes(4);
+  });
 });
 
 describe("createGlobalToolset", () => {

@@ -1,9 +1,18 @@
-import type { Model } from "@earendil-works/pi-ai";
+import { createModels, createProvider, type Model, type Models, type ProviderStreams } from "@earendil-works/pi-ai";
+import * as openAICompletionsApi from "@earendil-works/pi-ai/api/openai-completions";
 import type { AgentProviderConfig } from "@features/settings/stores/useAgentSettingsStore";
 import { buildProviderHeaders } from "../model-gateway/providerRequest";
 
+export const AINOVEL_PI_PROVIDER_ID = "ainovelstudio-provider";
+
 // openai-completions 协议直接支持的 reasoning_effort 档位（与应用的 5 档一致，去掉 auto）。
 export type PiReasoningEffort = "minimal" | "low" | "medium" | "high" | "xhigh";
+
+let providerStreamsOverride: ProviderStreams | null = null;
+
+export function setPiProviderStreamsForTesting(streams: ProviderStreams | null) {
+  providerStreamsOverride = streams;
+}
 
 // 把工作区配置的 baseURL 规范化：去掉尾部斜杠。pi-ai 会在其后拼接 /chat/completions 等路径。
 function normalizeBaseUrl(baseURL: string) {
@@ -21,7 +30,7 @@ export function toPiModel(config: AgentProviderConfig): Model<"openai-completion
     id: config.model,
     name: config.model,
     api: "openai-completions",
-    provider: "ainovelstudio-provider",
+    provider: AINOVEL_PI_PROVIDER_ID,
     baseUrl: normalizeBaseUrl(config.baseURL),
     reasoning: reasoningEnabled,
     input: ["text"],
@@ -36,6 +45,36 @@ export function toPiModel(config: AgentProviderConfig): Model<"openai-completion
       supportsReasoningEffort: true,
     },
   };
+}
+
+export type PiModelRuntime = {
+  model: Model<"openai-completions">;
+  models: Models;
+};
+
+export function createPiModelRuntime(config: AgentProviderConfig): PiModelRuntime {
+  const model = toPiModel(config);
+  const models = createModels();
+  const apiKey = config.apiKey.trim();
+
+  models.setProvider(createProvider({
+    id: AINOVEL_PI_PROVIDER_ID,
+    name: "AI Novel Studio Provider",
+    baseUrl: model.baseUrl,
+    auth: {
+      apiKey: {
+        name: "AI Novel Studio API Key",
+        resolve: async () => ({
+          auth: { apiKey },
+          source: "settings",
+        }),
+      },
+    },
+    models: [model],
+    api: providerStreamsOverride ?? openAICompletionsApi,
+  }));
+
+  return { model, models };
 }
 
 // 把应用的 reasoningEffort 映射成 openai-completions 协议的 reasoning_effort 档位。

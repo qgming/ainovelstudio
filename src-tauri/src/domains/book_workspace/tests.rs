@@ -63,6 +63,8 @@ fn create_book_workspace_db_builds_template_tree() {
     assert!(project_readme.contains("## 写作风格"));
     assert!(project_readme.contains("## 命名规则"));
     assert!(project_readme.contains("正文/第001章_章名.md"));
+    assert!(project_readme.contains("项目文件/章节流水线/"));
+    assert!(project_readme.contains("单 AI 多角色章节生产流水线"));
     assert!(project_readme.contains("## 项目记忆维护约定"));
     assert!(project_readme.contains(".project/memory/"));
 
@@ -98,9 +100,12 @@ fn create_book_workspace_db_builds_template_tree() {
     assert!(memory_index.contains("type: project"));
     assert!(memory_index.contains("伏笔台账"));
 
-    let memory_project =
-        read_text_file_db(&store, &book.id, "books/北境余烬/.project/memory/project.md")
-            .expect("memory project should load");
+    let memory_project = read_text_file_db(
+        &store,
+        &book.id,
+        "books/北境余烬/.project/memory/project.md",
+    )
+    .expect("memory project should load");
     assert!(memory_project.contains("name: 项目状态"));
     assert!(memory_project.contains("type: project"));
 
@@ -109,7 +114,10 @@ fn create_book_workspace_db_builds_template_tree() {
         .iter()
         .map(|child| child.name.clone())
         .collect::<Vec<_>>();
-    assert_eq!(child_names, vec![".project", "大纲", "正文", "设定"]);
+    assert_eq!(
+        child_names,
+        vec![".project", "大纲", "正文", "设定", "项目文件"]
+    );
 
     let project_node = children
         .iter()
@@ -136,6 +144,19 @@ fn create_book_workspace_db_builds_template_tree() {
         .map(|child| child.name)
         .collect::<Vec<_>>();
     assert_eq!(memory_child_names, vec!["index.md", "project.md"]);
+
+    let project_files_node = children
+        .iter()
+        .find(|child| child.name == "项目文件")
+        .expect("项目文件 should exist");
+    let project_files_child_names = project_files_node
+        .children
+        .clone()
+        .expect("项目文件 should contain children")
+        .into_iter()
+        .map(|child| child.name)
+        .collect::<Vec<_>>();
+    assert_eq!(project_files_child_names, vec!["章节流水线"]);
 }
 
 #[test]
@@ -503,6 +524,9 @@ fn ensure_book_workspace_template_restores_missing_defaults_only() {
     // 删掉 memory 目录:补缺逻辑应当重建 index/project。
     delete_workspace_entry_db(&store, &book.id, "books/旧书升级/.project/memory")
         .expect("memory directory should delete");
+    // 删掉章节流水线目录:补缺逻辑应当重建项目文件目录。
+    delete_workspace_entry_db(&store, &book.id, "books/旧书升级/项目文件")
+        .expect("project files directory should delete");
 
     let created_paths =
         ensure_book_workspace_template_db(&store, &book.id).expect("template should repair");
@@ -510,6 +534,8 @@ fn ensure_book_workspace_template_restores_missing_defaults_only() {
     assert!(created_paths.contains(&".project/memory".to_string()));
     assert!(created_paths.contains(&".project/memory/index.md".to_string()));
     assert!(created_paths.contains(&".project/memory/project.md".to_string()));
+    assert!(created_paths.contains(&"项目文件".to_string()));
+    assert!(created_paths.contains(&"项目文件/章节流水线".to_string()));
     // README 已存在,不应出现在新建列表中。
     assert!(!created_paths.contains(&".project/README.md".to_string()));
 
@@ -535,7 +561,7 @@ fn import_and_export_zip_roundtrip() {
 
     assert_eq!(
         read_root_child_names(&target.store, &book.id),
-        vec![".project", "大纲", "正文", "设定"]
+        vec![".project", "大纲", "正文", "设定", "项目文件"]
     );
 }
 

@@ -9,8 +9,8 @@
 
 import type {
   ExecutionEnv,
-  ExecutionEnvExecOptions,
   FileInfo,
+  ShellExecOptions,
 } from "@earendil-works/pi-agent-core";
 import {
   ExecutionError,
@@ -275,7 +275,7 @@ export function createTauriExecutionEnv(options: TauriExecutionEnvOptions): Exec
     },
 
     // —— Shell：工作区无真实 shell —— //
-    async exec(_command: string, _options?: ExecutionEnvExecOptions) {
+    async exec(_command: string, _options?: ShellExecOptions) {
       return err(
         new ExecutionError(
           "shell_unavailable",
